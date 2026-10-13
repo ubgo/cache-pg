@@ -11,7 +11,7 @@ go test -race -count=1 ./...
 golangci-lint run ./...
 ```
 
-Or via the Taskfile: `task check`. CI runs the identical gate. Not done until **0 failures, 0 lint issues** (`golangci-lint` runs revive, staticcheck, govet, errcheck, gocritic, misspell, unconvert, ineffassign, unused — see `.golangci.yml`).
+Or via the Taskfile: `task check`. The CI workflows run the identical gate on manual dispatch only, so the local `task check` is the gate. Not done until **0 failures, 0 lint issues** (`golangci-lint` runs revive, staticcheck, govet, errcheck, gocritic, misspell, unconvert, ineffassign, unused — see `.golangci.yml`).
 
 ## Conformance contract
 
