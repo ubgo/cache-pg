@@ -16,7 +16,7 @@ SQLite for in-process tests. It passes the shared `cachetest.Run` suite.
 ## Pages
 
 - [Construction & options](construction.md) — `New`, `WithDialect`, `WithTable`, `WithClock`, the `Cache`/`Option`/`Dialect` types and the `Postgres`/`SQLite` constants.
-- [Schema operations](schema.md) — `Migrate`, `Vacuum`.
+- [Schema operations](schema.md) — `Migrate`, `Contribution`, `Vacuum`.
 - [Cache methods](cache-methods.md) — every `cache.Cache` method and its exact SQL.
 
 ## Capability matrix
@@ -32,7 +32,9 @@ SQLite for in-process tests. It passes the shared `cachetest.Run` suite.
 | `WithDialect` | option | select dialect | [Construction](construction.md#withdialect) |
 | `WithTable` | option | table name (default `cache_entries`) | [Construction](construction.md#withtable) |
 | `WithClock` | option | time source (tests) | [Construction](construction.md#withclock) |
-| `Migrate` | method | `CREATE TABLE/INDEX IF NOT EXISTS` | [Schema](schema.md#migrate) |
+| `Migrate` | method | `migrate.Auto` over `Contribution`: creates or adopts the table | [Schema](schema.md#migrate) |
+| `Contribution` | method | the table for an application's one `migrate.Auto` | [Schema](schema.md#contribution) |
+| `Owner`, `Generation`, `DefaultTable` | const | ledger owner, declaration generation, default table | [Schema](schema.md#contribution) |
 | `Vacuum` | method | `DELETE` expired rows | [Schema](schema.md#vacuum) |
 | `Get` | method | `SELECT … WHERE key=$1 AND not-expired` | [Cache methods](cache-methods.md#get) |
 | `GetMulti` | method | per-key `Get` loop | [Cache methods](cache-methods.md#getmulti) |

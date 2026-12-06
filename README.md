@@ -12,7 +12,7 @@ If you searched for "Postgres cache library Go", "SQL-backed cache Golang", "dat
 
 ## Why this adapter
 
-- **No new infrastructure.** If you run Postgres, you already have the cache store. One table, two indexes, `Migrate()` creates them.
+- **No new infrastructure.** If you run Postgres, you already have the cache store. One table and one index; `Migrate()` creates them, or your application's own `migrate.Auto` call does (see [Migrate and auto mode](#migrate-and-auto-mode)).
 - **Durable.** Cached entries survive process restarts (unlike an in-memory cache) — useful for expensive-to-recompute values and idempotency keys.
 - **Driver-agnostic.** Takes a `*sql.DB`. Bring `pgx`, `lib/pq`, or — for tests and embedded use — SQLite. The conformance suite runs in-process on SQLite with **no Docker**.
 - **Codegen-free.** Plain `database/sql`, no ORM, no generated client. Easy to audit, easy to vendor.
@@ -30,12 +30,12 @@ Rationale: the `cache.Cache` contract needs none of Ent's client surface (no gra
 erDiagram
     cache_entries {
         TEXT key PK "contract-level key"
-        BLOB value "raw bytes; 8-byte big-endian int for counters"
+        BYTEA value "raw bytes (BLOB on SQLite); 8-byte big-endian int for counters"
         BIGINT expires_at "unix nanoseconds; NULL = no expiry"
     }
 ```
 
-`Migrate` also creates `cache_entries_expires_at` on `expires_at` so `Vacuum` and expiry filters stay index-backed.
+`Migrate` also creates `cache_entries_expires_at` on `expires_at` so `Vacuum` and expiry filters stay index-backed. The table is declared once in Go, per engine (`contribute.go`): `value` is `BYTEA` on Postgres and `BLOB` on SQLite.
 
 ## Install
 
@@ -111,11 +111,28 @@ fixed := time.Now()
 c := pgcache.New(db, pgcache.WithClock(func() time.Time { return fixed }))
 ```
 
-## Migrate and Vacuum
+## Migrate and auto mode
+
+The table is declared with [sqlb](https://github.com/ubgo/sqlb)'s `CREATE TABLE` builders and handed to [`contrib/migrate`'s auto mode](https://github.com/ubgo/sqlb/blob/main/contrib/migrate/README.md#auto-mode). Both add only `github.com/ubgo/sqlb` and `github.com/ubgo/sqlb/contrib/migrate` to your build, two modules with no third-party dependency.
 
 ### `Migrate(ctx) error`
 
-Creates the table and `expires_at` index with `IF NOT EXISTS`. Idempotent — safe to call on every boot. Returns `cache.ErrClosed` after `Close()`.
+One call at startup. It runs `migrate.Auto` over the cache table: a fresh database gets the table and its `expires_at` index; every run records what it did in the ledger table `sqlb_migrations`, under that ledger's lock, so many processes may call it at once. Idempotent; returns `cache.ErrClosed` after `Close()`.
+
+### `Contribution() migrate.Contribution`
+
+For an application on auto mode: pass it to your one `migrate.Auto` call beside your own modules' contributions, so the whole database is on one ledger, and do not call `Migrate`. The `Config`'s `Dialect` is `pg.Dialect{}` or `sqlite.Dialect{}`, matching `WithDialect`.
+
+```go
+c := pgcache.New(db, pgcache.WithTable("kv"))
+_, err := migrate.Auto(ctx, db, migrate.Config{Dialect: pg.Dialect{}}, orders.Contribution(), c.Contribution())
+```
+
+The ledger owner is `ubgo/cache-pg`, and `ubgo/cache-pg@<table>` for a table set with `WithTable`, so two caches in one database are two owners. Its `Generation` is 1; a later change to the table raises it and becomes a change auto mode applies, instead of a statement you write.
+
+**Upgrading.** A SQLite table v0.1.0 made has no ledger row. The first `Migrate` or `Auto` finds it equal to the declaration, changes nothing and records it with one row; later runs write nothing. On Postgres v0.1.0's `Migrate` always failed (it declared `value BLOB`, a type Postgres does not have), so there is no install of it to adopt; a table made by hand with `BYTEA`, the same columns and the index `<table>_expires_at` is adopted the same way.
+
+## Vacuum
 
 ### `Vacuum(ctx) error`
 
@@ -185,7 +202,7 @@ err = c.Close()                                   // idempotent; does NOT close 
 
 - `expires_at` is **unix nanoseconds**, `NULL` = no expiry. All reads carry an `expires_at IS NULL OR expires_at > now` predicate so an expired row is never served even before `Vacuum`.
 - `DeleteByPrefix` / `Iterate` build `LIKE` patterns and neutralise `%`, `_`, `\` in the literal prefix, with `ESCAPE '\'`. A prefix containing a `%` will not accidentally match everything.
-- `SetNX` / `Incr` / `Decr` / `SetMulti` run in transactions. `SetNX` deletes an expired row first, then does an `INSERT ... ON CONFLICT DO NOTHING` and reports whether a row was created.
+- `SetNX` / `Incr` / `Decr` / `SetMulti` run in transactions. `SetNX` deletes an expired row first, then does an `INSERT ... ON CONFLICT DO NOTHING` and reports whether a row was created. On Postgres `Incr` / `Decr` first take a transaction-scoped advisory lock on the table and key (`pg_advisory_xact_lock`, released at commit, fine behind a pooler in transaction mode), so concurrent increments of one key take turns instead of losing updates.
 - Counters are stored as an 8-byte big-endian integer in the `value` column; do not mix counter and blob semantics on the same key.
 - `WithDialect(SQLite)` rebinds `$N` placeholders to `?`. Queries are authored once in Postgres syntax and rewritten by `rebind`.
 
@@ -221,7 +238,7 @@ No. It only marks the adapter closed (idempotent). The `*sql.DB` is yours.
 
 ### How is it tested without Docker?
 
-The conformance suite opens an in-memory SQLite database (`file::memory:?cache=shared`) per test and runs `cachetest.Run`. A real-Postgres smoke test belongs behind an optional `task smoke`; the gate needs zero external services.
+The conformance suite opens an in-memory SQLite database (`file::memory:?cache=shared`) per test and runs `cachetest.Run`, so the gate needs zero external services. With `PGCACHE_TEST_DSN` set to a Postgres server, the same suite and the migration tests also run on Postgres, each in a schema of its own that is dropped afterwards; without it they are skipped.
 
 ## Positioning vs other `ubgo/cache` adapters
 

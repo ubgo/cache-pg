@@ -433,8 +433,9 @@ func TestAddIntRollbackOnUpsertError(t *testing.T) {
 }
 
 // newCheckConstrained pre-creates the cache table with a CHECK constraint
-// that rejects the sentinel value []byte("REJECT"). pgcache.Migrate uses
-// CREATE TABLE IF NOT EXISTS, so it adopts this table unchanged. A SetNX /
+// that rejects the sentinel value []byte("REJECT"). pgcache.Migrate (sqlb's
+// auto mode) reports the undeclared CHECK as a finding and leaves it, and
+// only adds the missing expires_at index. A SetNX /
 // Incr whose write carries the rejected value then fails at the INSERT
 // (after the DELETE / SELECT step succeeds) — driving the inner-exec
 // rollback branches. Test-only DDL; no production change.

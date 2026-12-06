@@ -5,7 +5,20 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Migrate` failed on every Postgres database: it declared `value BLOB NOT NULL`, and Postgres has no `BLOB` type (`type "blob" does not exist`). This was so since the first release, v0.1.0, so no Postgres install made by `Migrate` exists. The column is now `BYTEA` on Postgres and stays `BLOB` on SQLite.
+- `Incr` / `Decr` lost updates on Postgres under concurrency: under READ COMMITTED two transactions read the same value (or both found no row) and both wrote value+delta (the shared conformance case counted 270 of 10000). On Postgres they now take a transaction-scoped advisory lock on the table and key first, so concurrent increments of one key take turns. SQLite was not affected.
+
+### Added
+
+- `Contribution()`: the cache table as a `github.com/ubgo/sqlb/contrib/migrate` contribution, owner `ubgo/cache-pg` (`@<table>` appended for a table set with `WithTable`), generation 1. An application on sqlb's auto mode passes it in its one `migrate.Auto` call, so the cache table is on the application's one ledger and a later change to it is a declared change, not a hand-written one.
+- `Owner`, `Generation` and `DefaultTable` constants.
+- Tests on Postgres when `PGCACHE_TEST_DSN` is set: the shared conformance suite (which would have caught both bugs above) and the migration tests, each in a schema of its own.
+
 ### Changed
+
+- `Migrate` runs `migrate.Auto` over that contribution instead of its own `CREATE TABLE/INDEX IF NOT EXISTS`. Still one idempotent call, now safe from many processes at once; each run records itself in the ledger table `sqlb_migrations` under that ledger's lock. A SQLite table v0.1.0 made is adopted as it is, with no change and one ledger row. The module now requires `github.com/ubgo/sqlb` v0.1.9 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.12, which have no third-party dependencies.
 
 - Licensed under Apache-2.0. The previous LICENSE file was a source-available text copied from another project by mistake.
 

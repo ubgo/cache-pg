@@ -29,23 +29,17 @@ func TestConformance(t *testing.T) { cachetest.Run(t, factory) }
 - `Incr`/`Decr` are atomic (transactional read-modify-write); a missing key is `0`.
 - After `Close()`, every method returns `cache.ErrClosed`; `Close()` is idempotent and does not close the `*sql.DB`.
 
-`pgcache_test.go` additionally pins `Migrate` idempotency and `Vacuum` removing expired rows. Keep all of it green.
+`pgcache_test.go` additionally pins `Migrate` idempotency and `Vacuum` removing expired rows, and `contribute_test.go` the auto-mode table: an install the released `Migrate` made is adopted with no change, a fresh install, the application's one `migrate.Auto`, and `testdata/generations.txt` (a changed declaration needs a higher `Generation`; rewrite the file with `SQLB_UPDATE_GENERATIONS=1`). Keep all of it green.
 
 ## Docker-free tests (in-memory SQLite)
 
 `pgcache_test.go` opens `file::memory:?cache=shared&_pragma=busy_timeout(5000)` with `SetMaxOpenConns(1)` (serialises writes, avoids in-memory lock churn) and runs the adapter with `WithDialect(pgcache.SQLite)`. SQL is authored once in Postgres `$N` syntax; `rebind` rewrites `$N → ?` for SQLite. So a single query string is exercised on both dialects — do not fork queries per dialect; extend `rebind` if a real syntax difference appears.
 
-A real-Postgres smoke test belongs behind an optional `task smoke` (docker-compose); it is never part of the gate.
+The Postgres tests (conformance on Postgres, the migration tests) run when `PGCACHE_TEST_DSN` names a Postgres server, each in a schema of its own that is dropped afterwards, and are skipped without it, so the gate needs no server. Run them before a change to SQL or to the table: `PGCACHE_TEST_DSN='postgres://user@localhost/db?sslmode=disable' go test -race ./...`.
 
-## Local dependency (`replace`)
+## Dependencies
 
-`go.mod` carries `replace github.com/ubgo/cache => ../cache` because the contract is developed in a sibling repo and not yet tagged. **Do not edit `go.mod`, `go.sum`, `LICENSE`, `NOTICE`, or `.gitignore`** in a feature change. The `replace` is removed at release time.
-
-```
-ubgo/
-  cache/      # contract + cachetest
-  cache-pg/   # this module (replace -> ../cache)
-```
+`go.mod` requires released versions only: `github.com/ubgo/cache` (the contract and `cachetest`), and `github.com/ubgo/sqlb` with `github.com/ubgo/sqlb/contrib/migrate` (the table declaration and auto mode; neither has a third-party dependency). `modernc.org/sqlite` and `github.com/jackc/pgx/v5` are test drivers only; the package imports no driver. Keep it so: no `replace` lines, and a new dependency of the package itself needs a strong reason.
 
 ## Doc-comment style
 

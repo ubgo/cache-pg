@@ -5,7 +5,7 @@
 // in-process SQLite for the conformance suite). See doc.go for the overview.
 //
 // This file: defines Dialect (Postgres/SQLite), Cache, the options, New,
-// Migrate, every cache.Cache method, plus the helpers rebind, now,
+// every cache.Cache method (Migrate and Contribution are in contribute.go), plus the helpers rebind, now,
 // expiresParam and likeEscape. Invariants an AI must keep: queries are
 // authored ONCE in Postgres "$1,$2" syntax and rebind rewrites "$N" -> "?"
 // for SQLite (never fork query strings per dialect); expires_at is a BIGINT
@@ -36,7 +36,8 @@ import (
 	"github.com/ubgo/cache"
 )
 
-// Dialect selects SQL placeholder + DDL syntax.
+// Dialect selects SQL placeholder syntax and the engine the table is
+// declared for.
 type Dialect int
 
 const (
@@ -61,7 +62,9 @@ type Option func(*Cache)
 // WithDialect selects the SQL dialect (default Postgres).
 func WithDialect(d Dialect) Option { return func(c *Cache) { c.dialect = d } }
 
-// WithTable overrides the table name (default "cache_entries").
+// WithTable overrides the table name (default DefaultTable, "cache_entries").
+// It is also the ledger owner's suffix (see Contribution), so every process
+// sharing the cache must use the same name.
 func WithTable(name string) Option { return func(c *Cache) { c.table = name } }
 
 // WithClock overrides the time source (tests only).
@@ -69,7 +72,7 @@ func WithClock(fn func() time.Time) Option { return func(c *Cache) { c.clock = f
 
 // New wraps an open *sql.DB. Call Migrate once before use.
 func New(db *sql.DB, opts ...Option) *Cache {
-	c := &Cache{db: db, table: "cache_entries", dialect: Postgres, clock: time.Now}
+	c := &Cache{db: db, table: DefaultTable, dialect: Postgres, clock: time.Now}
 	for _, o := range opts {
 		o(c)
 	}
@@ -104,27 +107,6 @@ func (c *Cache) rebind(q string) string {
 // is byte-identical on Postgres and SQLite and immune to driver timezone
 // handling. WithClock swaps this for deterministic tests.
 func (c *Cache) now() int64 { return c.clock().UnixNano() }
-
-// Migrate creates the cache table and supporting indexes if absent.
-func (c *Cache) Migrate(ctx context.Context) error {
-	if c.closed.Load() {
-		return cache.ErrClosed
-	}
-	stmts := []string{
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (
-			key        TEXT PRIMARY KEY,
-			value      BLOB NOT NULL,
-			expires_at BIGINT
-		)`, c.table),
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s_expires_at ON %s (expires_at)`, c.table, c.table),
-	}
-	for _, s := range stmts {
-		if _, err := c.db.ExecContext(ctx, s); err != nil {
-			return fmt.Errorf("pgcache migrate: %w", err)
-		}
-	}
-	return nil
-}
 
 // expiresParam maps a TTL to the expires_at column value. ttl<=0 means "no
 // expiry" per the cache contract, encoded as SQL NULL; otherwise it is the
@@ -303,6 +285,17 @@ func (c *Cache) Touch(ctx context.Context, key string) error {
 	return c.Expire(ctx, key, time.Hour)
 }
 
+// addIntLockSQL is the Postgres lock addInt takes on (table, key) for the
+// rest of its transaction. $1 is lockPrefix and the table, $2 the key.
+const addIntLockSQL = `SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`
+
+// lockPrefix starts the first advisory-lock key, so two caches on different
+// tables do not wait for each other (short of a hash collision, which only
+// makes them take turns).
+const lockPrefix = "ubgo/cache-pg:"
+
+// addInt is Incr and Decr: add delta to key's counter in one transaction and
+// return the new value, a missing or expired key counting as 0.
 func (c *Cache) addInt(ctx context.Context, key string, delta int64) (int64, error) {
 	if c.closed.Load() {
 		return 0, cache.ErrClosed
@@ -310,6 +303,19 @@ func (c *Cache) addInt(ctx context.Context, key string, delta int64) (int64, err
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
+	}
+	// On Postgres, READ COMMITTED lets two transactions read the same value
+	// (or both find no row) and both write value+delta, losing one update.
+	// A transaction-scoped advisory lock on (table, key) makes them take
+	// turns; it is released at commit or rollback and holds no session, so
+	// it also works behind a pooler in transaction mode. The two-int form
+	// keeps it apart from the one-bigint keys applications use. SQLite
+	// serialises writers on the database itself.
+	if c.dialect == Postgres {
+		if _, err := tx.ExecContext(ctx, addIntLockSQL, lockPrefix+c.table, key); err != nil {
+			_ = tx.Rollback()
+			return 0, err
+		}
 	}
 	selQ := c.rebind(fmt.Sprintf(
 		`SELECT value,expires_at FROM %s WHERE key=$1 AND (expires_at IS NULL OR expires_at>$2)`,

@@ -93,7 +93,8 @@ _ = c.Migrate(ctx)
 
 `func WithDialect(d Dialect) Option`
 
-What it is: selects the SQL dialect (default `Postgres`).
+What it is: selects the SQL dialect (default `Postgres`), and the engine
+`Migrate` and `Contribution` declare the table for.
 
 Use cases:
 
@@ -107,7 +108,10 @@ c := pgcache.New(db, pgcache.WithDialect(pgcache.SQLite))
 
 `func WithTable(name string) Option`
 
-What it is: overrides the table name (default `cache_entries`).
+What it is: overrides the table name (default `cache_entries`, `DefaultTable`).
+The name is lower case (`schema.table` allowed on Postgres), and is also the
+ledger owner's suffix in auto mode (`ubgo/cache-pg@session_cache`), so every
+process sharing a cache must use the same name.
 
 Use cases:
 
