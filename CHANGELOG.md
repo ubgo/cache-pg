@@ -5,6 +5,8 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+## [v0.1.1] - 2026-12-06
+
 ### Fixed
 
 - `Migrate` failed on every Postgres database: it declared `value BLOB NOT NULL`, and Postgres has no `BLOB` type (`type "blob" does not exist`). This was so since the first release, v0.1.0, so no Postgres install made by `Migrate` exists. The column is now `BYTEA` on Postgres and stays `BLOB` on SQLite.
