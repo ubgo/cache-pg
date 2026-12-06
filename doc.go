@@ -19,13 +19,18 @@
 //
 //	db, _ := sql.Open("pgx", dsn)
 //	c := pgcache.New(db) // Postgres dialect by default
-//	_ = c.Migrate(ctx)   // creates the cache_entries table + indexes
+//	_ = c.Migrate(ctx)   // creates the cache_entries table and its index
 //	defer c.Close()
 //
 // Deviation from PLAN §4.9: the plan specified an Ent schema. This adapter
 // uses portable database/sql instead — no code generation, one table, works
 // unchanged on Postgres and SQLite. The trade-off is no Ent client surface;
 // the cache contract does not need one.
+//
+// The table is declared once, per engine, with sqlb and migrated by
+// github.com/ubgo/sqlb/contrib/migrate's auto mode: Migrate is one
+// migrate.Auto call, and an application that migrates its own modules with
+// migrate.Auto passes Contribution in its one call instead.
 //
 // Durable, single-node cache for environments that already run Postgres and
 // do not want Redis. Call Vacuum periodically (or via cron) to reclaim rows

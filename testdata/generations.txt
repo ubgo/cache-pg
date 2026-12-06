@@ -1,0 +1,4 @@
+# Each owner's generation and state checksum, per engine, written by migratetest.Generations.
+# A state that changes needs a higher generation; rewrite this file with SQLB_UPDATE_GENERATIONS=1.
+"ubgo/cache-pg" postgres 1 d1:295e65bfc0f91e3a82c509c32b2ce666c7414758bfb72b8bd1b3de2d6ef0cfac
+"ubgo/cache-pg" sqlite 1 d1:83400ecdb77aa05d42f60eb8b8910edf00814a8679f39b38ce0a7967e158186c

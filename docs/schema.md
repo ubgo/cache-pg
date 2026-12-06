@@ -4,7 +4,7 @@ The table is one row per key:
 
 ```
 key        TEXT PRIMARY KEY
-value      BLOB NOT NULL
+value      BYTEA NOT NULL  -- BLOB on SQLite
 expires_at BIGINT          -- unix nanoseconds; NULL = no expiry
 ```
 
@@ -16,9 +16,16 @@ served** even before it is physically deleted.
 
 `func (c *Cache) Migrate(ctx context.Context) error`
 
-What it is: creates the cache table and its supporting index
-(`CREATE TABLE/INDEX IF NOT EXISTS`). Idempotent — safe to call on every boot.
-Returns `cache.ErrClosed` if closed.
+What it is: brings the cache table and its index to this release's
+declaration with sqlb's `migrate.Auto` over `Contribution`. On a fresh
+database it creates them; on one an earlier release made it records them as
+they are and runs nothing. Each run records itself in the ledger table
+`sqlb_migrations` (on Postgres in the cache table's schema for a
+schema-qualified name) under that ledger's lock, so concurrent calls are safe.
+Idempotent — safe to call on every boot. Returns `cache.ErrClosed` if closed.
+
+Before this release `Migrate` declared `value BLOB`, which Postgres does not
+have, so it failed on every Postgres database; it is `BYTEA` there now.
 
 Use cases:
 
@@ -28,6 +35,29 @@ Use cases:
 ```go
 c := pgcache.New(db, pgcache.WithTable("kv"))
 if err := c.Migrate(ctx); err != nil { // creates kv + kv_expires_at
+	log.Fatal(err)
+}
+```
+
+### Contribution
+
+`func (c *Cache) Contribution() migrate.Contribution`
+
+What it is: the cache table, for the dialect and table the cache was built
+with, as a `github.com/ubgo/sqlb/contrib/migrate` contribution. Its owner is
+`Owner` (`ubgo/cache-pg`), with `@<table>` appended for a table other than
+`DefaultTable`; its `Generation` is 1, raised with every change to the table.
+
+Use cases:
+
+- An application on sqlb's auto mode passes it in its one `migrate.Auto`
+  call, so the cache table is on the application's one ledger, and does not
+  call `Migrate`.
+
+```go
+c := pgcache.New(db, pgcache.WithTable("kv"))
+cfg := migrate.Config{Dialect: pg.Dialect{}} // sqlite.Dialect{} with WithDialect(SQLite)
+if _, err := migrate.Auto(ctx, db, cfg, orders.Contribution(), c.Contribution()); err != nil {
 	log.Fatal(err)
 }
 ```
