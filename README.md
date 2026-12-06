@@ -117,7 +117,7 @@ The table is declared with [sqlb](https://github.com/ubgo/sqlb)'s `CREATE TABLE`
 
 ### `Migrate(ctx) error`
 
-One call at startup. It runs `migrate.Auto` over the cache table: a fresh database gets the table and its `expires_at` index; every run records what it did in the ledger table `sqlb_migrations`, under that ledger's lock, so many processes may call it at once. Idempotent; returns `cache.ErrClosed` after `Close()`.
+One call at startup. It runs `migrate.Auto` over the cache table: a fresh database gets the table and its `expires_at` index; every run records what it did in the ledger table `sqlb_migrations`, under that ledger's lock, so many processes may call it at once. On Postgres the ledger sits beside the cache table: in its schema for `WithTable("app.kv")`, so the role needs `CREATE` on that schema only. Idempotent; returns `cache.ErrClosed` after `Close()`.
 
 ### `Contribution() migrate.Contribution`
 

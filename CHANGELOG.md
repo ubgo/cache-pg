@@ -18,7 +18,7 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ### Changed
 
-- `Migrate` runs `migrate.Auto` over that contribution instead of its own `CREATE TABLE/INDEX IF NOT EXISTS`. Still one idempotent call, now safe from many processes at once; each run records itself in the ledger table `sqlb_migrations` under that ledger's lock. A SQLite table v0.1.0 made is adopted as it is, with no change and one ledger row. The module now requires `github.com/ubgo/sqlb` v0.1.9 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.12, which have no third-party dependencies.
+- `Migrate` runs `migrate.Auto` over that contribution instead of its own `CREATE TABLE/INDEX IF NOT EXISTS`. Still one idempotent call, now safe from many processes at once; each run records itself in the ledger table `sqlb_migrations` under that ledger's lock, on Postgres in the cache table's schema for a schema-qualified name. A SQLite table v0.1.0 made is adopted as it is, with no change and one ledger row. The module now requires `github.com/ubgo/sqlb` v0.1.9 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.13, which have no third-party dependencies.
 
 - Licensed under Apache-2.0. The previous LICENSE file was a source-available text copied from another project by mistake.
 

@@ -20,7 +20,8 @@ What it is: brings the cache table and its index to this release's
 declaration with sqlb's `migrate.Auto` over `Contribution`. On a fresh
 database it creates them; on one an earlier release made it records them as
 they are and runs nothing. Each run records itself in the ledger table
-`sqlb_migrations` under that ledger's lock, so concurrent calls are safe.
+`sqlb_migrations` (on Postgres in the cache table's schema for a
+schema-qualified name) under that ledger's lock, so concurrent calls are safe.
 Idempotent — safe to call on every boot. Returns `cache.ErrClosed` if closed.
 
 Before this release `Migrate` declared `value BLOB`, which Postgres does not

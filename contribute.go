@@ -107,18 +107,32 @@ func (c *Cache) Contribution() migrate.Contribution {
 	}
 }
 
+// migrateConfig is the configuration Migrate runs Auto with: c's engine
+// and contrib/migrate's default ledger, sqlb_migrations, beside the cache
+// table, in its schema when the name is schema-qualified (Postgres; so the
+// role needs CREATE on that schema only) and else where an unqualified name
+// resolves, under the ledger's default lock.
+func (c *Cache) migrateConfig() migrate.Config {
+	cfg := migrate.Config{Dialect: c.migrateDialect()}
+	if s, _, ok := strings.Cut(c.table, "."); ok && c.dialect == Postgres {
+		cfg.Ledger.Schema = s
+	}
+	return cfg
+}
+
 // Migrate brings the cache table and its expires_at index to this
 // release's declaration with migrate.Auto over Contribution: on a fresh
 // database it creates them; on one an earlier release migrated it records
 // them as they are and runs nothing. The ledger is contrib/migrate's
-// default, sqlb_migrations, under its default lock, so concurrent calls
+// default table, sqlb_migrations, in the cache table's schema for a
+// schema-qualified Postgres name, under its default lock, so concurrent calls
 // from many processes are safe and an application's own Auto on that
 // ledger shares its rows. Idempotent; returns cache.ErrClosed if closed.
 func (c *Cache) Migrate(ctx context.Context) error {
 	if c.closed.Load() {
 		return cache.ErrClosed
 	}
-	if _, err := migrate.Auto(ctx, c.db, migrate.Config{Dialect: c.migrateDialect()}, c.Contribution()); err != nil {
+	if _, err := migrate.Auto(ctx, c.db, c.migrateConfig(), c.Contribution()); err != nil {
 		return fmt.Errorf("pgcache migrate: %w", err)
 	}
 	return nil

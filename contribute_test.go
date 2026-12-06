@@ -91,10 +91,14 @@ var engines = []engine{
 	{"postgres", postgresDB, pgcache.Postgres, pg.Dialect{}},
 }
 
-// ledger is each row of the ledger table as "owner:kind", in order.
+// ledger is each row of the ledger table (a bare name, or one already
+// quoted) as "owner:kind", in order.
 func ledger(t *testing.T, db *sql.DB, table string) string {
 	t.Helper()
-	rows, err := db.Query(`SELECT owner, kind FROM "` + table + `" ORDER BY seq`)
+	if !strings.HasPrefix(table, `"`) {
+		table = `"` + table + `"`
+	}
+	rows, err := db.Query(`SELECT owner, kind FROM ` + table + ` ORDER BY seq`)
 	if err != nil {
 		t.Fatalf("read ledger: %v", err)
 	}
@@ -186,7 +190,7 @@ func TestMigrate_Fresh(t *testing.T) {
 				t.Cleanup(func() { _, _ = db.Exec(`DROP SCHEMA ` + schema + `_app CASCADE`) })
 				tables = append(tables, schema+"_app.kv")
 			}
-			var want []string
+			want := map[string][]string{}
 			for _, table := range tables {
 				c := pgcache.New(db, pgcache.WithDialect(e.dialect), pgcache.WithTable(table))
 				if err := c.Migrate(ctx); err != nil {
@@ -196,15 +200,20 @@ func TestMigrate_Fresh(t *testing.T) {
 				if table != pgcache.DefaultTable {
 					owner += "@" + table
 				}
-				// One change creates the table with its index, then the state.
-				want = append(want, owner+":change", owner+":state")
-				if got := ledger(t, db, migrate.DefaultLedgerTable); got != strings.Join(want, " ") {
-					t.Fatalf("%s: ledger:\n got %s\nwant %s", table, got, strings.Join(want, " "))
+				// One change creates the table with its index, then the state,
+				// in the ledger beside the table: in its schema when it has one.
+				lt := `"` + migrate.DefaultLedgerTable + `"`
+				if s, _, ok := strings.Cut(table, "."); ok {
+					lt = `"` + s + `".` + lt
+				}
+				want[lt] = append(want[lt], owner+":change", owner+":state")
+				if got := ledger(t, db, lt); got != strings.Join(want[lt], " ") {
+					t.Fatalf("%s: ledger %s:\n got %s\nwant %s", table, lt, got, strings.Join(want[lt], " "))
 				}
 				if err := c.Migrate(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if got := ledger(t, db, migrate.DefaultLedgerTable); got != strings.Join(want, " ") {
+				if got := ledger(t, db, lt); got != strings.Join(want[lt], " ") {
 					t.Fatalf("%s: a second Migrate wrote rows:\n got %s", table, got)
 				}
 				roundTrip(t, c)
