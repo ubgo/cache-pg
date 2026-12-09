@@ -5,6 +5,8 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+## [v0.1.2] - 2026-12-09
+
 ### Changed
 
 - Requires `github.com/ubgo/sqlb` v0.1.10 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.21 (from v0.1.9 and v0.1.13), the releases an application on sqlb's auto mode already builds with, so this module's own tests run on the versions applications get. It brings contrib/migrate's fixes since v0.1.13 to `Migrate`, among them a validation refusal that wraps the builder error it names, so `errors.Is` finds it. No change to the cache table, the API or behaviour.
