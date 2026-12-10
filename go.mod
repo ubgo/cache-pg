@@ -4,7 +4,7 @@ go 1.24
 
 require (
 	github.com/jackc/pgx/v5 v5.7.1
-	github.com/ubgo/cache v0.1.0
+	github.com/ubgo/cache v0.1.1
 	github.com/ubgo/sqlb v0.1.11
 	github.com/ubgo/sqlb/contrib/migrate v0.1.25
 	modernc.org/sqlite v1.34.4
