@@ -5,6 +5,8 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+## [v0.1.3] - 2026-12-10
+
 ### Changed
 
 - The cache table is declared in its own file, `table_cache_entries.go`: one typed column per line with its type, nullability and default, the key and the index with what it serves, one definition per engine. Readability only: no change to the table, its index, the ledger state or the API; fresh databases dump byte-identical before and after on Postgres 17 and 18 and SQLite, under the default name and custom ones (`kv`, `my_cache`, `app.kv`).
