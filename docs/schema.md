@@ -46,7 +46,7 @@ if err := c.Migrate(ctx); err != nil { // creates kv + kv_expires_at
 What it is: the cache table, for the dialect and table the cache was built
 with, as a `github.com/ubgo/sqlb/contrib/migrate` contribution. Its owner is
 `Owner` (`ubgo/cache-pg`), with `@<table>` appended for a table other than
-`DefaultTable`; its `Generation` is 2 (the index took ent's name in v0.1.5), raised with every change to the table.
+`DefaultTable`; its `Generation` is 2 (the index took the naming convention's name in v0.1.5), raised with every change to the table.
 
 Use cases:
 
@@ -62,17 +62,17 @@ if _, err := migrate.Auto(ctx, db, cfg, orders.Contribution(), c.Contribution())
 }
 ```
 
-### Names as ent gives them
+### Naming convention
 
-The table, its index and its key carry the names [entgo.io/ent](https://entgo.io) generates for a type `CacheEntry` with the same columns and an index on `expires_at`, so moving the table to ent later needs no rename. The rules, read from ent v0.14.6 and checked against what its generator writes for that type:
+The table, its index and its key follow the naming convention every ubgo package uses: a table is the snake_case plural of its row type (`CacheEntry` → `cache_entries`); an index is the row type lower-cased without underscores, then its columns, joined by `_`; constraints keep the names they had.
 
-| Object | Name | ent's rule (source) |
+| Object | Name | Rule |
 | --- | --- | --- |
-| Table | `cache_entries` | `snake(rules.Pluralize(t.Name))`, `entc/gen/type.go` `Type.Table` (line 309) |
-| Index on `expires_at` | `cacheentry_expires_at` | `strings.ToLower(t.Name)` then the columns, joined by `_`, when no storage key is set, `entc/gen/type.go` `addIndexes` (lines 690–694) |
-| Primary key (Postgres) | `cache_entries_pkey` | ent writes `PRIMARY KEY` without a name, so Postgres names it `<table>_pkey` |
+| Table | `cache_entries` | snake_case plural of the row type `CacheEntry` |
+| Index on `expires_at` | `cacheentry_expires_at` | `<type>_<columns>`: the row type lower-cased without underscores, then the columns |
+| Primary key (Postgres) | `cache_entries_pkey` | unnamed in the `CREATE TABLE`, so Postgres names it `<table>_pkey` |
 
-A table set with `WithTable` keeps its name, and its index is named as ent would name it for a type whose snake_case name the table is: the bare table name (without its schema) lower-cased without underscores, then `_expires_at` (`my_cache` → `mycache_expires_at`, `kv` → `kv_expires_at`, `app.my_cache` → `mycache_expires_at` in schema `app`). Because the name drops underscores, two caches in one schema (one SQLite database) whose names differ only by underscores or case, or a cache named `cache_entry` beside the default `cache_entries`, would want the same index name: give them names that stay distinct.
+A table set with `WithTable` keeps its name, and its index takes the table's bare name (without its schema) as the type: lower-cased without underscores, then `_expires_at` (`my_cache` → `mycache_expires_at`, `kv` → `kv_expires_at`, `app.my_cache` → `mycache_expires_at` in schema `app`). Because the name drops underscores, two caches in one schema (one SQLite database) whose names differ only by underscores or case, or a cache named `cache_entry` beside the default `cache_entries`, would want the same index name. `Migrate` refuses the second one with `migrate.ErrNameTaken`, naming the table that holds the name, and creates nothing for it: give the two caches names that stay distinct.
 
 Releases up to v0.1.3 named the index `<table>_expires_at`. `Migrate` (and an application's `Auto` with `Contribution`) renames it in place through a `contrib/migrate` rename hint, which finds nothing to do once it ran. The rename is breaking for older releases: their `Migrate` refuses a renamed database; their reads and writes are unaffected.
 

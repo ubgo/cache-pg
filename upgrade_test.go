@@ -1,4 +1,4 @@
-// upgrade_test.go — the move to ent's index name: a database an earlier release made (v0.1.3's fixtures, v0.1.0's SQLite DDL, a hand-made Postgres table) is renamed in place, rows intact, to exactly what a fresh install makes.
+// upgrade_test.go — the move to the naming convention's index name: a database an earlier release made (v0.1.3's fixtures, v0.1.0's SQLite DDL, a hand-made Postgres table) is renamed in place, rows intact, to exactly what a fresh install makes.
 
 package pgcache_test
 
@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -271,6 +272,32 @@ func TestUpgrade_FromTheLastReleaseRenamesTheIndexInPlace(t *testing.T) {
 			got := schemaOf(t, db, e, tables, fixtureSchema)
 			if want := freshSchemaOf(t, e, tables); got != want {
 				t.Errorf("the upgraded tables differ from a fresh install's:\n got %s\nwant %s", got, want)
+			}
+		})
+	}
+}
+
+// TestMigrate_AnIndexNameHeldByAnotherCacheIsRefused is two caches in one
+// database whose index names coincide under the naming convention:
+// cache_entry beside the default cache_entries both want
+// cacheentry_expires_at. The second Migrate is refused with
+// migrate.ErrNameTaken, naming the table that holds the name, instead of
+// leaving the second table without its index; nothing of it is created.
+func TestMigrate_AnIndexNameHeldByAnotherCacheIsRefused(t *testing.T) {
+	for _, e := range engines {
+		t.Run(e.name, func(t *testing.T) {
+			ctx := context.Background()
+			db := e.open(t)
+			if err := pgcache.New(db, pgcache.WithDialect(e.dialect)).Migrate(ctx); err != nil {
+				t.Fatal(err)
+			}
+			second := pgcache.New(db, pgcache.WithDialect(e.dialect), pgcache.WithTable("cache_entry"))
+			err := second.Migrate(ctx)
+			if !errors.Is(err, migrate.ErrNameTaken) || !strings.Contains(err.Error(), `"cacheentry_expires_at"`) || !strings.Contains(err.Error(), "cache_entries") {
+				t.Fatalf("the second cache's Migrate: want ErrNameTaken naming cacheentry_expires_at on cache_entries, got %v", err)
+			}
+			if _, err := db.Exec(`SELECT 1 FROM cache_entry`); err == nil {
+				t.Fatal("the refused Migrate created the table cache_entry")
 			}
 		})
 	}
