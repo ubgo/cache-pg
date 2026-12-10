@@ -5,6 +5,8 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+## [v0.1.6] - 2026-12-10
+
 ### Changed
 
 - Docs and comments call the table and index names "the naming convention" (plural snake_case tables, index `<type>_<columns>`, constraints as before); `docs/schema.md` section renamed to [Naming convention](docs/schema.md#naming-convention). No change to any name, the API or behaviour.
