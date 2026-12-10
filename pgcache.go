@@ -6,7 +6,7 @@
 //
 // This file: defines Dialect (Postgres/SQLite), Cache, the options, New,
 // every cache.Cache method (Migrate and Contribution are in contribute.go), plus the helpers rebind, now,
-// expiresParam and likeEscape. Invariants an AI must keep: queries are
+// expiresParam and likeEscape. Invariants to keep: queries are
 // authored ONCE in Postgres "$1,$2" syntax and rebind rewrites "$N" -> "?"
 // for SQLite (never fork query strings per dialect); expires_at is a BIGINT
 // of unix-nanoseconds with NULL = no expiry, and every read carries
