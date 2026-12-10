@@ -29,9 +29,10 @@ import (
 const Owner = "ubgo/cache-pg"
 
 // Generation is the generation of the declared cache table: 1 for the
-// shape v0.1.0 created on SQLite (and the one Postgres now gets). Raise it
-// with every change to the declaration.
-const Generation = 1
+// shape v0.1.0 created on SQLite (and the one Postgres got from v0.1.1), 2
+// for ent's index name, cacheentry_expires_at (v0.1.5). Raise it with every
+// change to the declaration.
+const Generation = 2
 
 // DefaultTable is the table name used when WithTable is not given.
 const DefaultTable = "cache_entries"
@@ -61,6 +62,12 @@ func (c *Cache) cacheTable() migrate.Table {
 	return newCacheEntriesTable(c.table).definePostgres()
 }
 
+// cacheRenames are the rename hints that move the cache table's index from
+// the name an earlier release gave it to ent's (table_cache_entries.go).
+func (c *Cache) cacheRenames() []migrate.Rename {
+	return newCacheEntriesTable(c.table).renames(c.dialect)
+}
+
 // Contribution is the cache table as a contrib/migrate contribution, for an
 // application that runs one migrate.Auto for its whole database, in the
 // dialect and under the table c was built with. Its owner is Owner, with
@@ -73,6 +80,7 @@ func (c *Cache) Contribution() migrate.Contribution {
 		Generation: Generation,
 		Engines:    []migrate.Engine{migrate.EnginePostgres, migrate.EngineSQLite},
 		Tables:     []migrate.Table{c.cacheTable()},
+		Renames:    c.cacheRenames(),
 	}
 }
 

@@ -3,8 +3,10 @@
 // Invariants an AI must keep: the SQLite declaration is what the released
 // DDL made there (a nullable TEXT key, expires_at spelled BIGINT), so an
 // existing install is adopted with no change; the Postgres value column is
-// BYTEA, since Postgres has no BLOB type; a change to either declaration
-// raises Generation (TestGenerations fails otherwise).
+// BYTEA, since Postgres has no BLOB type; the table, its index and its key
+// are named as entgo.io/ent names them, and a name that changes keeps a
+// rename hint from its former one (renames); a change to either
+// declaration raises Generation (TestGenerations fails otherwise).
 
 package pgcache
 
@@ -44,9 +46,28 @@ func newCacheEntriesTable(name string) cacheEntriesTable {
 	}
 }
 
-// expiresAtIndex is the index on expires_at: Vacuum's DELETE of expired
-// rows, and every read's "expires_at IS NULL OR expires_at > now".
+// entType is the table's type name as entgo.io/ent would lower-case it to
+// prefix an index name: "cacheentry" for DefaultTable, the type CacheEntry
+// whose table ent names cache_entries; for a name WithTable gave, that name
+// lower-cased without its underscores, as for a type whose snake_case name
+// it is ("my_cache" -> "mycache"). A schema is not part of it.
+func (table cacheEntriesTable) entType() string {
+	if table.tbl.Name == DefaultTable {
+		return "cacheentry"
+	}
+	return strings.ReplaceAll(strings.ToLower(table.tbl.Name), "_", "")
+}
+
+// expiresAtIndex is the index on expires_at, named as ent names it:
+// cacheentry_expires_at. It serves Vacuum's DELETE of expired rows and
+// every read's "expires_at IS NULL OR expires_at > now".
 func (table cacheEntriesTable) expiresAtIndex() string {
+	return table.entType() + "_expires_at"
+}
+
+// formerExpiresAtIndex is the name releases before v0.1.5 gave the index,
+// <table>_expires_at, which Migrate renames in place (renames).
+func (table cacheEntriesTable) formerExpiresAtIndex() string {
 	return table.tbl.Name + "_expires_at"
 }
 
@@ -60,9 +81,14 @@ func (table cacheEntriesTable) definePostgres() migrate.Table {
 		ddl.Column(table.value),     // BYTEA NOT NULL: Postgres has no BLOB type
 		ddl.Column(table.expiresAt), // BIGINT NULL: unix nanoseconds, NULL = no expiry
 	).Clause(pg.PrimaryKey(table.key)).Index(
-		// Expired rows (Vacuum) and the expiry filter of every read.
-		pg.CreateIndex(pg.Index{Name: table.expiresAtIndex()}, table.tbl).IfNotExists().OnColumns(table.expiresAt),
+		table.postgresExpiresAtIndex(),
 	)
+}
+
+// postgresExpiresAtIndex is the index on expires_at on Postgres: expired
+// rows (Vacuum) and the expiry filter of every read.
+func (table cacheEntriesTable) postgresExpiresAtIndex() *pg.CreateIndexReady {
+	return pg.CreateIndex(pg.Index{Name: table.expiresAtIndex()}, table.tbl).IfNotExists().OnColumns(table.expiresAt)
 }
 
 // defineSQLite is the cache table on SQLite as the released DDL made it:
@@ -77,7 +103,28 @@ func (table cacheEntriesTable) defineSQLite() migrate.Table {
 		// the released table has it.
 		ddl.Column(table.expiresAt).As(ddl.RawType[*int64]("BIGINT")),
 	).Clause(sqlite.PrimaryKey(table.key)).Index(
-		// Expired rows (Vacuum) and the expiry filter of every read.
-		sqlite.CreateIndex(sqlite.Index{Name: table.expiresAtIndex()}, table.tbl).IfNotExists().OnColumns(table.expiresAt),
+		table.sqliteExpiresAtIndex(),
 	)
+}
+
+// sqliteExpiresAtIndex is the index on expires_at on SQLite: expired rows
+// (Vacuum) and the expiry filter of every read.
+func (table cacheEntriesTable) sqliteExpiresAtIndex() *sqlite.CreateIndexReady {
+	return sqlite.CreateIndex(sqlite.Index{Name: table.expiresAtIndex()}, table.tbl).IfNotExists().OnColumns(table.expiresAt)
+}
+
+// renames are the contrib/migrate rename hints that move a database an
+// earlier release made to ent's names in place: the index, when its name
+// changed (a name WithTable gave without underscores keeps it). The table
+// keeps its name, and so does its key (<table>_pkey on Postgres, as ent's
+// is). A hint whose rename ran finds nothing the next time, so it stays.
+func (table cacheEntriesTable) renames(dialect Dialect) []migrate.Rename {
+	if table.formerExpiresAtIndex() == table.expiresAtIndex() {
+		return nil
+	}
+	var index migrate.NamedIndex = table.postgresExpiresAtIndex()
+	if dialect == SQLite {
+		index = table.sqliteExpiresAtIndex()
+	}
+	return []migrate.Rename{migrate.RenameIndex(index, table.formerExpiresAtIndex())}
 }
