@@ -9,6 +9,7 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 - Docs and comments call the table and index names "the naming convention" (plural snake_case tables, index `<type>_<columns>`, constraints as before); `docs/schema.md` section renamed to [Naming convention](docs/schema.md#naming-convention). No change to any name, the API or behaviour.
 - `go.mod` retracts v0.1.4, which was tagged by mistake on v0.1.3's commit; `go get` skips it.
+- Requires `github.com/ubgo/sqlb` v0.1.13 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.28 (from v0.1.11 and v0.1.25). With them, a second cache whose index name another table already holds (`cache_entry` beside the default `cache_entries`, both `cacheentry_expires_at`) is refused by `Migrate` with `migrate.ErrNameTaken`, naming that table; before, the engine skipped the `CREATE INDEX IF NOT EXISTS`, the run reported success and the second table had no index.
 
 ## [v0.1.5] - 2026-12-10
 
