@@ -31,6 +31,10 @@ func TestConformance(t *testing.T) { cachetest.Run(t, factory) }
 
 `pgcache_test.go` additionally pins `Migrate` idempotency and `Vacuum` removing expired rows, and `contribute_test.go` the auto-mode table: an install the released `Migrate` made is adopted with no change, a fresh install, the application's one `migrate.Auto`, and `testdata/generations.txt` (a changed declaration needs a higher `Generation`; rewrite the file with `SQLB_UPDATE_GENERATIONS=1`). Keep all of it green.
 
+## The table
+
+The cache table lives in `table_cache_entries.go`, laid out the way every ubgo package declares a table: a comment saying what one row is, one typed column per line (`sqlb.Col[string]`, `[]byte`, `*int64` for a nullable one) with its SQL type, nullability and default visible on that line, then the key and the index with a comment naming the query it serves, one `define…` per engine. `contribute.go` only hands it to `contrib/migrate`. A new table gets its own `table_<name>.go` in the same shape. A layout change must leave every database byte-identical: `testdata/generations.txt` unchanged and a fresh database's `pg_dump --schema-only` / SQLite schema the same before and after.
+
 ## Docker-free tests (in-memory SQLite)
 
 `pgcache_test.go` opens `file::memory:?cache=shared&_pragma=busy_timeout(5000)` with `SetMaxOpenConns(1)` (serialises writes, avoids in-memory lock churn) and runs the adapter with `WithDialect(pgcache.SQLite)`. SQL is authored once in Postgres `$N` syntax; `rebind` rewrites `$N → ?` for SQLite. So a single query string is exercised on both dialects — do not fork queries per dialect; extend `rebind` if a real syntax difference appears.
@@ -47,6 +51,10 @@ The Postgres tests (conformance on Postgres, the migration tests) run when `PGCA
 - Comments explain **why** / invariants / edge cases — e.g. why `expires_at` is unix-nanos, why `SetNX` deletes the expired row first, why `LIKE` uses `ESCAPE '\'`. Preserve these on refactor.
 - `ctx` stays a named parameter even when unused (contract compliance); `.golangci.yml` already excludes that revive warning. Never rename it to `_`.
 - Keep `doc.go` accurate, including the `database/sql`-vs-Ent rationale — that paragraph is load-bearing context.
+
+## Private names
+
+This repository is public: code, docs, tests and commit messages use synthetic names only (acme, example.com, alice). `scripts/check-names.sh` refuses a private name (read from `~/.config/names-guard/terms.txt`, never from the repo) in staged lines, commit messages and pushed commits; activate its hooks once per clone with `git config core.hooksPath .githooks`.
 
 ## Pull requests
 
