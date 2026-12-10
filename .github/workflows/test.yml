@@ -15,6 +15,29 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # The Postgres tests (conformance, migrations, the upgrade from the last
+    # release's databases) run on each supported Postgres; SQLite runs in
+    # process in every job.
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["17", "18"]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: pgcache
+          POSTGRES_PASSWORD: pgcache
+          POSTGRES_DB: pgcache
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pgcache -d pgcache"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PGCACHE_TEST_DSN: postgres://pgcache:pgcache@localhost:5432/pgcache?sslmode=disable
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6

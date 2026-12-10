@@ -1,4 +1,4 @@
-// contribute_test.go — the cache table in sqlb's auto mode: an install the released Migrate made is adopted with no change, a fresh install, a second run that writes nothing, custom table names, the application's one Auto, and on Postgres the conformance suite and the BLOB bug.
+// contribute_test.go — the cache table in sqlb's auto mode: an install the released Migrate made is adopted (its index renamed to ent's name), a fresh install, a second run that writes nothing, custom table names, the application's one Auto, and on Postgres the conformance suite and the BLOB bug.
 
 package pgcache_test
 
@@ -133,28 +133,37 @@ func roundTrip(t *testing.T, c *pgcache.Cache) {
 	}
 }
 
-// TestMigrate_TheReleasedTableIsAdopted runs Migrate on SQLite tables the
-// released Migrate made, under the default name and a custom one: each is
-// recorded with no change, one state row under its owner, and a second
-// Migrate writes nothing.
+// TestMigrate_TheReleasedTableIsAdopted runs Migrate on SQLite tables
+// v0.1.0's Migrate made (no ledger), under the default name and custom
+// ones: each is adopted as it is, its index renamed in place to ent's name
+// when that differs (cache_entries_expires_at -> cacheentry_expires_at,
+// my_cache_expires_at -> mycache_expires_at; kv_expires_at keeps), with a
+// change row for the rename and one state row; the tables are then what a
+// fresh install makes, and a second Migrate writes nothing.
 func TestMigrate_TheReleasedTableIsAdopted(t *testing.T) {
 	ctx := context.Background()
+	sqliteEngine := engines[0]
 	db := fileSQLite(t)
-	var want []string
+	var want, tables []string
 	for _, c := range []struct{ table, owner string }{
 		{pgcache.DefaultTable, pgcache.Owner},
 		{"kv", pgcache.Owner + "@kv"},
+		{"my_cache", pgcache.Owner + "@my_cache"},
 	} {
 		if err := runReleased(db, c.table); err != nil {
 			t.Fatal(err)
 		}
 		cc := pgcache.New(db, pgcache.WithDialect(pgcache.SQLite), pgcache.WithTable(c.table))
 		changes, err := migrate.PlanDB(ctx, db, migrate.Config{Dialect: sqlite.Dialect{}}, cc.Contribution())
-		if err != nil || len(changes) != 0 {
-			t.Fatalf("%s: plan before Migrate: %v\n%s", c.table, err, changes.Text())
+		if err != nil {
+			t.Fatalf("%s: plan before Migrate: %v", c.table, err)
 		}
+		wantRenames(t, c.table, changes)
 		if err := cc.Migrate(ctx); err != nil {
 			t.Fatalf("%s: Migrate: %v", c.table, err)
+		}
+		if len(changes) != 0 {
+			want = append(want, c.owner+":change")
 		}
 		want = append(want, c.owner+":state")
 		if got := ledger(t, db, migrate.DefaultLedgerTable); got != strings.Join(want, " ") {
@@ -167,6 +176,10 @@ func TestMigrate_TheReleasedTableIsAdopted(t *testing.T) {
 			t.Fatalf("%s: a second Migrate wrote rows:\n got %s", c.table, got)
 		}
 		roundTrip(t, cc)
+		tables = append(tables, c.table)
+	}
+	if got, want := schemaOf(t, db, sqliteEngine, tables, ""), freshSchemaOf(t, sqliteEngine, tables); got != want {
+		t.Errorf("the adopted tables differ from a fresh install's:\n got %s\nwant %s", got, want)
 	}
 }
 
@@ -273,7 +286,8 @@ func TestPostgres_TheReleasedMigrateFailed(t *testing.T) {
 
 // TestPostgres_AHandMadeTableIsAdopted is a Postgres install made by hand
 // around that bug, with BYTEA and the released index name: it is adopted
-// with no change and one state row.
+// with its index renamed in place to ent's name, one change row for the
+// rename and one state row, and is then what a fresh install makes.
 func TestPostgres_AHandMadeTableIsAdopted(t *testing.T) {
 	ctx := context.Background()
 	db := postgresDB(t)
@@ -286,13 +300,23 @@ func TestPostgres_AHandMadeTableIsAdopted(t *testing.T) {
 		}
 	}
 	c := pgcache.New(db)
+	changes, err := migrate.PlanDB(ctx, db, migrate.Config{Dialect: pg.Dialect{}}, c.Contribution())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRenames(t, pgcache.DefaultTable, changes)
 	if err := c.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := ledger(t, db, migrate.DefaultLedgerTable), pgcache.Owner+":state"; got != want {
+	if got, want := ledger(t, db, migrate.DefaultLedgerTable), pgcache.Owner+":change "+pgcache.Owner+":state"; got != want {
 		t.Fatalf("ledger:\n got %s\nwant %s", got, want)
 	}
 	roundTrip(t, c)
+	postgresEngine := engines[1]
+	tables := []string{pgcache.DefaultTable}
+	if got, want := schemaOf(t, db, postgresEngine, tables, ""), freshSchemaOf(t, postgresEngine, tables); got != want {
+		t.Errorf("the adopted table differs from a fresh install's:\n got %s\nwant %s", got, want)
+	}
 }
 
 // TestPostgres_Conformance runs the shared cache.Cache contract on Postgres,

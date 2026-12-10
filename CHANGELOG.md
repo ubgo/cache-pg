@@ -5,6 +5,16 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+### Changed
+
+- **The index is renamed on the next start.** The table, its index and its key now carry the names entgo.io/ent generates for a type `CacheEntry`, so a later move of the table to ent needs no rename: the default index `cache_entries_expires_at` becomes `cacheentry_expires_at`; for a table set with `WithTable` the index is the bare table name lower-cased without underscores, then `_expires_at` (`my_cache_expires_at` becomes `mycache_expires_at`; `kv_expires_at` keeps its name). The table name `cache_entries` and the key `cache_entries_pkey` are already ent's and stay. The first `Migrate` (or an application's `Auto` with `Contribution`) of this release renames the index in place through a contrib/migrate rename hint (Postgres `ALTER INDEX … RENAME`; SQLite drops and recreates the index); the table and its rows are untouched. `Generation` is 2.
+- The rename is breaking for older releases: once it ran, `Migrate` of v0.1.3 or earlier refuses the database ("the database is newer than this release"), while their reads and writes keep working. Roll every process to this release before an old one restarts and calls `Migrate`. Two caches in one schema whose names differ only by underscores or case (or `cache_entry` beside the default) now want the same index name; give them distinct names.
+- Requires `github.com/ubgo/sqlb` v0.1.11 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.25 (from v0.1.10 and v0.1.21), for its in-place renames.
+
+### Added
+
+- Upgrade tests: databases v0.1.3 made on Postgres and SQLite (`testdata/upgrade/v0.1.3`, the default table, `kv`, `my_cache` and a schema-qualified table, three rows each, with their ledger) are renamed in place, rows intact, to exactly what a fresh install makes; a second start changes nothing. The test workflow now runs the Postgres tests on Postgres 17 and 18.
+
 ## [v0.1.3] - 2026-12-10
 
 ### Changed
