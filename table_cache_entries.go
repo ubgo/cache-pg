@@ -1,6 +1,6 @@
 // table_cache_entries.go — the cache table, one typed column per SQL column (package pgcache, github.com/ubgo/cache-pg).
 //
-// Invariants an AI must keep: the SQLite declaration is what the released
+// Invariants to keep: the SQLite declaration is what the released
 // DDL made there (a nullable TEXT key, expires_at spelled BIGINT), so an
 // existing install is adopted with no change; the Postgres value column is
 // BYTEA, since Postgres has no BLOB type; the table, its index and its key

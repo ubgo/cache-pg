@@ -5,7 +5,7 @@
 // github.com/ubgo/sqlb/contrib/migrate as a contribution. An application
 // that migrates its own modules with migrate.Auto passes Contribution in
 // that one call, so the whole database is on one ledger; Migrate is the same
-// call for an application that uses the cache alone. Invariant an AI must
+// call for an application that uses the cache alone. Invariant to
 // keep: a change to the table's declaration raises Generation
 // (TestGenerations fails otherwise).
 
