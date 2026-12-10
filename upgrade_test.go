@@ -1,4 +1,4 @@
-// upgrade_test.go — the move to ent's index name: a database an earlier release made (v0.1.3's fixtures, v0.1.0's SQLite DDL, a hand-made Postgres table) is renamed in place, rows intact, to exactly what a fresh install makes.
+// upgrade_test.go — the move to the naming convention's index name: a database an earlier release made (v0.1.3's fixtures, v0.1.0's SQLite DDL, a hand-made Postgres table) is renamed in place, rows intact, to exactly what a fresh install makes.
 
 package pgcache_test
 

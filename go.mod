@@ -2,6 +2,9 @@ module github.com/ubgo/cache-pg
 
 go 1.24
 
+// v0.1.4 was tagged by mistake on v0.1.3's commit (identical to v0.1.3).
+retract v0.1.4
+
 require (
 	github.com/jackc/pgx/v5 v5.7.1
 	github.com/ubgo/cache v0.1.1

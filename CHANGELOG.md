@@ -5,11 +5,16 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+### Changed
+
+- Docs and comments call the table and index names "the naming convention" (plural snake_case tables, index `<type>_<columns>`, constraints as before); `docs/schema.md` section renamed to [Naming convention](docs/schema.md#naming-convention). No change to any name, the API or behaviour.
+- `go.mod` retracts v0.1.4, which was tagged by mistake on v0.1.3's commit; `go get` skips it.
+
 ## [v0.1.5] - 2026-12-10
 
 ### Changed
 
-- **The index is renamed on the next start.** The table, its index and its key now carry the names entgo.io/ent generates for a type `CacheEntry`, so a later move of the table to ent needs no rename: the default index `cache_entries_expires_at` becomes `cacheentry_expires_at`; for a table set with `WithTable` the index is the bare table name lower-cased without underscores, then `_expires_at` (`my_cache_expires_at` becomes `mycache_expires_at`; `kv_expires_at` keeps its name). The table name `cache_entries` and the key `cache_entries_pkey` are already ent's and stay. The first `Migrate` (or an application's `Auto` with `Contribution`) of this release renames the index in place through a contrib/migrate rename hint (Postgres `ALTER INDEX … RENAME`; SQLite drops and recreates the index); the table and its rows are untouched. `Generation` is 2.
+- **The index is renamed on the next start.** The table, its index and its key now follow ubgo's naming convention (plural snake_case tables, index `<type>_<columns>`): the default index `cache_entries_expires_at` becomes `cacheentry_expires_at`; for a table set with `WithTable` the index is the bare table name lower-cased without underscores, then `_expires_at` (`my_cache_expires_at` becomes `mycache_expires_at`; `kv_expires_at` keeps its name). The table name `cache_entries` and the key `cache_entries_pkey` already follow it and stay. The first `Migrate` (or an application's `Auto` with `Contribution`) of this release renames the index in place through a contrib/migrate rename hint (Postgres `ALTER INDEX … RENAME`; SQLite drops and recreates the index); the table and its rows are untouched. `Generation` is 2.
 - The rename is breaking for older releases: once it ran, `Migrate` of v0.1.3 or earlier refuses the database ("the database is newer than this release"), while their reads and writes keep working. Roll every process to this release before an old one restarts and calls `Migrate`. Two caches in one schema whose names differ only by underscores or case (or `cache_entry` beside the default) now want the same index name; give them distinct names.
 - Requires `github.com/ubgo/sqlb` v0.1.11 and `github.com/ubgo/sqlb/contrib/migrate` v0.1.25 (from v0.1.10 and v0.1.21), for its in-place renames.
 - Requires `github.com/ubgo/cache` v0.1.1 (from v0.1.0), whose `Remember` no longer loads twice when a caller's miss reaches the single flight after an earlier flight stored the value; the shared conformance case `RememberSingleFlight` failed on Postgres under the race detector, which the test workflow now runs.

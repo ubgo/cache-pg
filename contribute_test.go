@@ -1,4 +1,4 @@
-// contribute_test.go — the cache table in sqlb's auto mode: an install the released Migrate made is adopted (its index renamed to ent's name), a fresh install, a second run that writes nothing, custom table names, the application's one Auto, and on Postgres the conformance suite and the BLOB bug.
+// contribute_test.go — the cache table in sqlb's auto mode: an install the released Migrate made is adopted (its index renamed to the naming convention's name), a fresh install, a second run that writes nothing, custom table names, the application's one Auto, and on Postgres the conformance suite and the BLOB bug.
 
 package pgcache_test
 
@@ -135,7 +135,7 @@ func roundTrip(t *testing.T, c *pgcache.Cache) {
 
 // TestMigrate_TheReleasedTableIsAdopted runs Migrate on SQLite tables
 // v0.1.0's Migrate made (no ledger), under the default name and custom
-// ones: each is adopted as it is, its index renamed in place to ent's name
+// ones: each is adopted as it is, its index renamed in place to the naming convention's name
 // when that differs (cache_entries_expires_at -> cacheentry_expires_at,
 // my_cache_expires_at -> mycache_expires_at; kv_expires_at keeps), with a
 // change row for the rename and one state row; the tables are then what a
@@ -286,8 +286,9 @@ func TestPostgres_TheReleasedMigrateFailed(t *testing.T) {
 
 // TestPostgres_AHandMadeTableIsAdopted is a Postgres install made by hand
 // around that bug, with BYTEA and the released index name: it is adopted
-// with its index renamed in place to ent's name, one change row for the
-// rename and one state row, and is then what a fresh install makes.
+// with its index renamed in place to the naming convention's name, one
+// change row for the rename and one state row, and is then what a fresh
+// install makes.
 func TestPostgres_AHandMadeTableIsAdopted(t *testing.T) {
 	ctx := context.Background()
 	db := postgresDB(t)

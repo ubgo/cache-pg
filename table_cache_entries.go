@@ -4,8 +4,9 @@
 // DDL made there (a nullable TEXT key, expires_at spelled BIGINT), so an
 // existing install is adopted with no change; the Postgres value column is
 // BYTEA, since Postgres has no BLOB type; the table, its index and its key
-// are named as entgo.io/ent names them, and a name that changes keeps a
-// rename hint from its former one (renames); a change to either
+// follow the naming convention (plural snake_case table, index
+// <type>_<columns>), and a name that changes keeps a rename hint from its
+// former one (renames); a change to either
 // declaration raises Generation (TestGenerations fails otherwise).
 
 package pgcache
@@ -46,23 +47,24 @@ func newCacheEntriesTable(name string) cacheEntriesTable {
 	}
 }
 
-// entType is the table's type name as entgo.io/ent would lower-case it to
-// prefix an index name: "cacheentry" for DefaultTable, the type CacheEntry
-// whose table ent names cache_entries; for a name WithTable gave, that name
-// lower-cased without its underscores, as for a type whose snake_case name
-// it is ("my_cache" -> "mycache"). A schema is not part of it.
-func (table cacheEntriesTable) entType() string {
+// typeName is the row type lower-cased without underscores, the prefix of
+// an index name under the naming convention: "cacheentry" for DefaultTable,
+// the type CacheEntry whose plural snake_case table is cache_entries; for a
+// name WithTable gave, that name lower-cased without its underscores, as for
+// a type whose snake_case name it is ("my_cache" -> "mycache"). A schema is
+// not part of it.
+func (table cacheEntriesTable) typeName() string {
 	if table.tbl.Name == DefaultTable {
 		return "cacheentry"
 	}
 	return strings.ReplaceAll(strings.ToLower(table.tbl.Name), "_", "")
 }
 
-// expiresAtIndex is the index on expires_at, named as ent names it:
+// expiresAtIndex is the index on expires_at under the naming convention:
 // cacheentry_expires_at. It serves Vacuum's DELETE of expired rows and
 // every read's "expires_at IS NULL OR expires_at > now".
 func (table cacheEntriesTable) expiresAtIndex() string {
-	return table.entType() + "_expires_at"
+	return table.typeName() + "_expires_at"
 }
 
 // formerExpiresAtIndex is the name releases before v0.1.5 gave the index,
@@ -114,10 +116,9 @@ func (table cacheEntriesTable) sqliteExpiresAtIndex() *sqlite.CreateIndexReady {
 }
 
 // renames are the contrib/migrate rename hints that move a database an
-// earlier release made to ent's names in place: the index, when its name
+// earlier release made to the naming convention's names in place: the index, when its name
 // changed (a name WithTable gave without underscores keeps it). The table
-// keeps its name, and so does its key (<table>_pkey on Postgres, as ent's
-// is). A hint whose rename ran finds nothing the next time, so it stays.
+// keeps its name, and so does its key (<table>_pkey on Postgres). A hint whose rename ran finds nothing the next time, so it stays.
 func (table cacheEntriesTable) renames(dialect Dialect) []migrate.Rename {
 	if table.formerExpiresAtIndex() == table.expiresAtIndex() {
 		return nil
