@@ -5,6 +5,8 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
+## [v0.1.4] - 2026-12-10
+
 ### Changed
 
 - **The index is renamed on the next start.** The table, its index and its key now carry the names entgo.io/ent generates for a type `CacheEntry`, so a later move of the table to ent needs no rename: the default index `cache_entries_expires_at` becomes `cacheentry_expires_at`; for a table set with `WithTable` the index is the bare table name lower-cased without underscores, then `_expires_at` (`my_cache_expires_at` becomes `mycache_expires_at`; `kv_expires_at` keeps its name). The table name `cache_entries` and the key `cache_entries_pkey` are already ent's and stay. The first `Migrate` (or an application's `Auto` with `Contribution`) of this release renames the index in place through a contrib/migrate rename hint (Postgres `ALTER INDEX … RENAME`; SQLite drops and recreates the index); the table and its rows are untouched. `Generation` is 2.
