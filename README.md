@@ -35,7 +35,7 @@ erDiagram
     }
 ```
 
-`Migrate` also creates `cache_entries_expires_at` on `expires_at` so `Vacuum` and expiry filters stay index-backed. The table is declared once in Go, per engine (`contribute.go`): `value` is `BYTEA` on Postgres and `BLOB` on SQLite.
+`Migrate` also creates `cache_entries_expires_at` on `expires_at` so `Vacuum` and expiry filters stay index-backed. The table is declared once in Go, per engine, in its own file (`table_cache_entries.go`, one column per line with its type, the key and the index beside them): `value` is `BYTEA` on Postgres and `BLOB` on SQLite.
 
 ## Install
 

@@ -1,15 +1,13 @@
 // contribute.go — the cache table in sqlb's auto mode (package pgcache, github.com/ubgo/cache-pg).
 //
-// The table is declared once here, per engine, with sqlb's CREATE TABLE
-// builders, and handed to github.com/ubgo/sqlb/contrib/migrate as a
-// contribution. An application that migrates its own modules with
-// migrate.Auto passes Contribution in that one call, so the whole database
-// is on one ledger; Migrate is the same call for an application that uses
-// the cache alone. Invariants an AI must keep: the SQLite declaration is
-// what the released DDL made there (a nullable TEXT key, expires_at spelled
-// BIGINT), so an existing install is adopted with no change; the Postgres
-// value column is BYTEA, since Postgres has no BLOB type; a change to either
-// declaration raises Generation (TestGenerations fails otherwise).
+// The table is declared once, per engine, with sqlb's CREATE TABLE builders
+// in table_cache_entries.go, and handed here to
+// github.com/ubgo/sqlb/contrib/migrate as a contribution. An application
+// that migrates its own modules with migrate.Auto passes Contribution in
+// that one call, so the whole database is on one ledger; Migrate is the same
+// call for an application that uses the cache alone. Invariant an AI must
+// keep: a change to the table's declaration raises Generation
+// (TestGenerations fails otherwise).
 
 package pgcache
 
@@ -19,9 +17,7 @@ import (
 	"strings"
 
 	"github.com/ubgo/cache"
-	"github.com/ubgo/sqlb"
 	"github.com/ubgo/sqlb/contrib/migrate"
-	"github.com/ubgo/sqlb/ddl"
 	"github.com/ubgo/sqlb/pg"
 	"github.com/ubgo/sqlb/render"
 	"github.com/ubgo/sqlb/sqlite"
@@ -57,39 +53,12 @@ func (c *Cache) migrateDialect() render.Dialect {
 }
 
 // cacheTable is the cache table c is configured with, declared for its
-// dialect. A "schema.table" name is split, as the queries resolve it.
+// dialect (table_cache_entries.go).
 func (c *Cache) cacheTable() migrate.Table {
-	t := sqlb.Table{Name: c.table}
-	if s, n, ok := strings.Cut(c.table, "."); ok {
-		t = sqlb.Table{Schema: s, Name: n}
-	}
-	var (
-		key       = sqlb.Col[string](t, "key")
-		value     = sqlb.Col[[]byte](t, "value")
-		expiresAt = sqlb.Col[*int64](t, "expires_at")
-	)
-	ix := t.Name + "_expires_at"
-	// IfNotExists keeps the create harmless beside a process of an earlier
-	// release creating the same table at the same moment.
 	if c.dialect == SQLite {
-		return sqlite.CreateTable(t).IfNotExists().Columns([]ddl.ColumnSpec{
-			// SQLite lets a key that is not an INTEGER PRIMARY KEY hold
-			// NULL; the released table has it so, and Set never writes one.
-			ddl.Column(key).Nullable(),
-			ddl.Column(value),
-			// expires_at is unix nanoseconds, NULL = no expiry, spelled
-			// BIGINT as the released table has it.
-			ddl.Column(expiresAt).As(ddl.RawType[*int64]("BIGINT")),
-		}).Clause(sqlite.PrimaryKey(key)).
-			Index(sqlite.CreateIndex(sqlite.Index{Name: ix}, t).IfNotExists().OnColumns(expiresAt))
+		return newCacheEntriesTable(c.table).defineSQLite()
 	}
-	return pg.CreateTable(t).IfNotExists().Columns([]ddl.ColumnSpec{
-		ddl.Column(key),
-		// value is BYTEA: Postgres has no BLOB type.
-		ddl.Column(value),
-		ddl.Column(expiresAt),
-	}).Clause(pg.PrimaryKey(key)).
-		Index(pg.CreateIndex(pg.Index{Name: ix}, t).IfNotExists().OnColumns(expiresAt))
+	return newCacheEntriesTable(c.table).definePostgres()
 }
 
 // Contribution is the cache table as a contrib/migrate contribution, for an
