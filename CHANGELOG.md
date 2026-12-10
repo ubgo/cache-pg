@@ -5,7 +5,7 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 
 ## [Unreleased]
 
-## [v0.1.4] - 2026-12-10
+## [v0.1.5] - 2026-12-10
 
 ### Changed
 
@@ -17,6 +17,10 @@ Format follows Keep a Changelog; the project follows SemVer (pre-GA in `v0.x`).
 ### Added
 
 - Upgrade tests: databases v0.1.3 made on Postgres and SQLite (`testdata/upgrade/v0.1.3`, the default table, `kv`, `my_cache` and a schema-qualified table, three rows each, with their ledger) are renamed in place, rows intact, to exactly what a fresh install makes; a second start changes nothing. The test workflow now runs the Postgres tests on Postgres 17 and 18.
+
+## [v0.1.4] - withdrawn
+
+Tagged by mistake on v0.1.3's commit for about a minute and deleted; it holds nothing v0.1.3 does not. Use v0.1.5.
 
 ## [v0.1.3] - 2026-12-10
 

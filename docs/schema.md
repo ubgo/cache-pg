@@ -46,7 +46,7 @@ if err := c.Migrate(ctx); err != nil { // creates kv + kv_expires_at
 What it is: the cache table, for the dialect and table the cache was built
 with, as a `github.com/ubgo/sqlb/contrib/migrate` contribution. Its owner is
 `Owner` (`ubgo/cache-pg`), with `@<table>` appended for a table other than
-`DefaultTable`; its `Generation` is 2 (the index took ent's name in v0.1.4), raised with every change to the table.
+`DefaultTable`; its `Generation` is 2 (the index took ent's name in v0.1.5), raised with every change to the table.
 
 Use cases:
 

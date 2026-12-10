@@ -65,7 +65,7 @@ func (table cacheEntriesTable) expiresAtIndex() string {
 	return table.entType() + "_expires_at"
 }
 
-// formerExpiresAtIndex is the name releases before v0.1.4 gave the index,
+// formerExpiresAtIndex is the name releases before v0.1.5 gave the index,
 // <table>_expires_at, which Migrate renames in place (renames).
 func (table cacheEntriesTable) formerExpiresAtIndex() string {
 	return table.tbl.Name + "_expires_at"

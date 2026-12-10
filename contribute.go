@@ -30,7 +30,7 @@ const Owner = "ubgo/cache-pg"
 
 // Generation is the generation of the declared cache table: 1 for the
 // shape v0.1.0 created on SQLite (and the one Postgres got from v0.1.1), 2
-// for ent's index name, cacheentry_expires_at (v0.1.4). Raise it with every
+// for ent's index name, cacheentry_expires_at (v0.1.5). Raise it with every
 // change to the declaration.
 const Generation = 2
 
